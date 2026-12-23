@@ -1,0 +1,13 @@
+'use client';
+import { useState } from 'react';
+import { api, money, toastError, useFetch } from '@/lib/client';
+import { Badge, Field, Modal, Page, Stat } from '@/components/ui';
+
+export default function Platform() {
+  const { data, reload } = useFetch<any[]>('/api/platform/businesses'); const [nb, setNb] = useState<any>(null);
+  return <Page title="Platform administration" actions={<button className="btn btn-primary" onClick={() => setNb({ plan: 'starter' })}>+ New café business</button>}>
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4"><Stat label="Businesses" value={data?.length ?? 0} /><Stat label="Active" value={data?.filter((b) => b.active).length ?? 0} /><Stat label="Orders (30d)" value={data?.reduce((s, b) => s + b.orders30d, 0) ?? 0} /><Stat label="GMV (30d)" value={money(data?.reduce((s, b) => s + b.revenue30d, 0) ?? 0)} /></div>
+    <div className="card overflow-auto"><table className="w-full"><thead><tr>{['Business', 'Plan', 'Branches', 'Users', 'Orders 30d', 'Revenue 30d', 'Status', ''].map((h) => <th className="th" key={h}>{h}</th>)}</tr></thead><tbody>{data?.map((b) => <tr key={b.id}><td className="td font-bold">{b.name} <span className="muted text-xs">{b.slug}</span></td><td className="td"><Badge>{b.plan}</Badge></td><td className="td">{b.branches}</td><td className="td">{b.users}</td><td className="td">{b.orders30d}</td><td className="td">{money(b.revenue30d)}</td><td className="td"><Badge tone={b.active ? 'good' : 'bad'}>{b.active ? 'Active' : 'Suspended'}</Badge></td><td className="td"><button className="btn !min-h-8" onClick={async () => { try { await api('/api/platform/businesses', { method: 'PATCH', body: { id: b.id, active: !b.active } }); reload(); } catch (e) { toastError(e); } }}>{b.active ? 'Suspend' : 'Activate'}</button></td></tr>)}</tbody></table></div>
+    {nb && <Modal open onClose={() => setNb(null)} title="New café business"><div className="grid grid-cols-2 gap-3">{[['name', 'Business name'], ['slug', 'Slug (a-z, 0-9, -)'], ['ownerName', 'Owner name'], ['ownerEmail', 'Owner email'], ['ownerPassword', 'Owner password (8+)']].map(([k, l]) => <Field key={k} label={l}><input className="input" type={k === 'ownerPassword' ? 'password' : 'text'} onChange={(e) => setNb({ ...nb, [k]: e.target.value })} /></Field>)}<Field label="Plan"><select className="input" value={nb.plan} onChange={(e) => setNb({ ...nb, plan: e.target.value })}>{['starter', 'growth', 'enterprise'].map((p) => <option key={p}>{p}</option>)}</select></Field><button className="btn btn-primary col-span-2" onClick={async () => { try { await api('/api/platform/businesses', { body: nb }); setNb(null); reload(); } catch (e) { toastError(e); } }}>Create</button></div></Modal>}
+  </Page>;
+}
